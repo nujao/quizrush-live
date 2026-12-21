@@ -106,10 +106,11 @@ function getSortedPlayers(room) {
     .sort((a, b) => b.score - a.score);
 }
 
-function calculateScore(isCorrect, elapsedSec, limitSec) {
+function calculateScore(isCorrect, elapsedSec, limitSec, maxPoints = 1000) {
   if (!isCorrect) return 0;
+ const base = maxPoints * 0.5;
   const ratio = Math.max(0, Math.min(1, 1 - elapsedSec / limitSec));
-  return Math.round(500 + 500 * ratio);
+  return Math.round(base + base * ratio);
 }
 
 function finishQuestion(pin) {
