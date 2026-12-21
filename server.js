@@ -248,7 +248,7 @@ io.on("connection", socket => {
     const qData = room.questions[room.currentIndex];
     const elapsedSec = (Date.now() - room.questionStartTime) / 1000;
     const isCorrect = choice === qData.answer;
-    const gained = calculateScore(isCorrect, elapsedSec, qData.timeLimit);
+    const gained = calculateScore(isCorrect, elapsedSec, qData.timeLimit, qData.points || 1000);
 
     player.lastAnswered = true;
     player.lastCorrect = isCorrect;
