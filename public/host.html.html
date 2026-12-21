@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QuizRush Live — Host Screen</title>
+  <script src="/socket.io/socket.io.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans Thai", sans-serif; }
+    body {
+      min-height: 100vh;
+      background: linear-gradient(135deg, #46178f, #25076b);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .app { width: 100%; max-width: 980px; text-align: center; }
+    .screen { display: none; }
+    .screen.active { display: block; }
+    .setup-card {
+      background: #fff;
+      color: #222;
+      max-width: 480px;
+      margin: 0 auto;
+      padding: 28px;
+      border-radius: 16px;
+    }
+    select { width: 100%; padding: 12px; font-size: 1rem; border-radius: 8px; border: 2px solid #ddd; margin: 14px 0; }
+    .join-panel {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 28px;
+      flex-wrap: wrap;
+      margin: 18px 0;
+    }
+    .qr-box {
+      background: #fff;
+      padding: 12px;
+      border-radius: 16px;
+      box-shadow: 0 10px 24px rgba(0,0,0,0.25);
+    }
+    .qr-box img { display: block; width: 220px; height: 220px; }
+    .pin-box {
+      background: #fff;
+      color: #25076b;
+      padding: 16px 36px;
+      border-radius: 16px;
+      font-size: 3.4rem;
+      font-weight: 900;
+      letter-spacing: 6px;
+      box-shadow: 0 10px 24px rgba(0,0,0,0.25);
+    }
+    .url-hint { margin-top: 10px; font-size: 0.95rem; opacity: 0.9; word-break: break-all; }
+    .player-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 18px 0; min-height: 44px; }
+    .chip { background: rgba(255,255,255,0.2); padding: 10px 20px; border-radius: 999px; font-weight: 700; font-size: 1.1rem; }
+    .btn {
+      padding: 14px 32px;
+      font-size: 1.15rem;
+      font-weight: 800;
+      border: none;
+      border-radius: 10px;
+      background: #fff;
+      color: #25076b;
+      cursor: pointer;
+      box-shadow: 0 5px 0 #d0d0d0;
+    }
+    .btn-dark { background: #46178f; color: #fff; box-shadow: 0 4px 0 #25076b; }
+    .question-box { background: #fff; color: #333; padding: 28px; border-radius: 16px; font-size: 1.85rem; font-weight: 800; margin-bottom: 20px; }
+    .top-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; font-size: 1.2rem; font-weight: 700; }
+    .timer { width: 72px; height: 72px; border-radius: 50%; background: #e21b3c; border: 4px solid #fff; display: flex; align-items: center; justify-content: center; font-size: 1.9rem; font-weight: 900; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .opt { padding: 22px; border-radius: 12px; font-size: 1.35rem; font-weight: 800; text-align: left; display: flex; align-items: center; gap: 12px; }
+    .c0 { background: #e21b3c; } .c1 { background: #1368ce; } .c2 { background: #d89e00; } .c3 { background: #26890c; }
+    .board { background: #fff; color: #333; border-radius: 16px; padding: 20px; max-width: 560px; margin: 20px auto; }
+    .row { display: flex; justify-content: space-between; padding: 12px 16px; border-radius: 10px; background: #f4f4f8; margin-bottom: 8px; font-size: 1.15rem; font-weight: 800; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <section id="setup-screen" class="screen active">
+      <div class="setup-card">
+        <h2>เลือกชุดคำถามที่จะเล่น</h2>
+        <select id="quiz-select"></select>
+        <button class="btn btn-dark" style="width:100%;" id="open-room-btn">เปิดห้องและสร้าง QR Code</button>
+        <p style="margin-top:14px; font-size:0.9rem;">
+          <a href="/admin" style="color:#46178f; font-weight:700;">+ ไปหน้าจัดการ/เพิ่มคำถามล่วงหน้า</a>
+        </p>
+      </div>
+    </section>
+
+    <section id="lobby-screen" class="screen">
+      <h2 id="quiz-title-display" style="opacity:0.95; margin-bottom:6px;"></h2>
+      <div class="join-panel">
+        <div class="qr-box">
+          <img id="qr-image" alt="QR Code สำหรับเข้าห้อง" />
+        </div>
+        <div>
+          <div style="margin-bottom:8px; font-weight:700;">สแกน QR หรือกรอกรหัส PIN</div>
+          <div class="pin-box" id="room-pin">------</div>
+          <div class="url-hint" id="join-url-text"></div>
+        </div>
+      </div>
+      <div id="player-count" style="font-size:1.15rem; font-weight:700;">ผู้เล่นในห้อง: 0 คน</div>
+      <div class="player-chips" id="player-list"></div>
+      <button class="btn" id="start-game-btn">เริ่มเกมเลย</button>
+    </section>
+
+    <section id="question-screen" class="screen">
+      <div class="top-bar">
+        <div id="q-progress">ข้อ 1</div>
+        <div class="timer" id="q-timer">15</div>
+        <div id="q-answers">ตอบแล้ว 0 / 0</div>
+      </div>
+      <div class="question-box" id="q-text"></div>
+      <div class="grid" id="q-options"></div>
+    </section>
+
+    <section id="reveal-screen" class="screen">
+      <h2 style="font-size: 2rem; margin-bottom: 8px;">หมดเวลา!</h2>
+      <p id="correct-answer-text" style="font-size: 1.25rem; margin-bottom: 16px;"></p>
+      <div class="board" id="leaderboard-box"></div>
+      <button class="btn" id="next-btn">ข้อถัดไป</button>
+    </section>
+
+    <section id="podium-screen" class="screen">
+      <h1 style="font-size: 2.8rem; margin-bottom: 20px;">สรุปผลผู้ชนะ</h1>
+      <div class="board" id="podium-box"></div>
+    </section>
+  </div>
+
+  <script>
+    const socket = io();
+    const SHAPES = ["▲", "◆", "●", "■"];
+    let currentPin = "";
+    let timerInt = null;
+
+    const show = id => {
+      document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+      document.getElementById(id).classList.add("active");
+    };
+
+    async function loadQuizOptions() {
+      const res = await fetch("/api/quizzes");
+      const list = await res.json();
+      document.getElementById("quiz-select").innerHTML = list
+        .map(q => `<option value="${q.id}">${q.title} (${q.questions.length} ข้อ)</option>`)
+        .join("");
+    }
+    loadQuizOptions();
+
+    document.getElementById("open-room-btn").addEventListener("click", () => {
+      const quizId = document.getElementById("quiz-select").value;
+      socket.emit("host_create_room", { quizId });
+    });
+
+    socket.on("room_created", async ({ pin, quizTitle }) => {
+      currentPin = pin;
+      document.getElementById("room-pin").textContent = pin;
+      document.getElementById("quiz-title-display").textContent = quizTitle;
+
+      const res = await fetch(`/api/qr?pin=${encodeURIComponent(pin)}`);
+      const { joinUrl, qrDataUrl } = await res.json();
+      document.getElementById("qr-image").src = qrDataUrl;
+      document.getElementById("join-url-text").textContent = joinUrl;
+
+      show("lobby-screen");
+    });
+
+    socket.on("lobby_update", ({ players }) => {
+      document.getElementById("player-count").textContent = `ผู้เล่นในห้อง: ${players.length} คน`;
+      document.getElementById("player-list").innerHTML = players.map(name => `<div class="chip">${name}</div>`).join("");
+    });
+
+    document.getElementById("start-game-btn").addEventListener("click", () => socket.emit("host_next_question", { pin: currentPin }));
+    document.getElementById("next-btn").addEventListener("click", () => socket.emit("host_next_question", { pin: currentPin }));
+
+    socket.on("show_question", ({ index, total, q, options, timeLimit, totalPlayers }) => {
+      document.getElementById("q-progress").textContent = `ข้อ ${index + 1} / ${total}`;
+      document.getElementById("q-text").textContent = q;
+      document.getElementById("q-answers").textContent = `ตอบแล้ว 0 / ${totalPlayers}`;
+      document.getElementById("q-options").innerHTML = options
+        .map((opt, idx) => `<div class="opt c${idx}"><span>${SHAPES[idx]}</span><span>${opt}</span></div>`)
+        .join("");
+
+      let remaining = timeLimit;
+      document.getElementById("q-timer").textContent = remaining;
+      clearInterval(timerInt);
+      timerInt = setInterval(() => {
+        remaining--;
+        document.getElementById("q-timer").textContent = Math.max(0, remaining);
+        if (remaining <= 0) clearInterval(timerInt);
+      }, 1000);
+      show("question-screen");
+    });
+
+    socket.on("answer_count_update", ({ answeredCount, totalPlayers }) => {
+      document.getElementById("q-answers").textContent = `ตอบแล้ว ${answeredCount} / ${totalPlayers}`;
+    });
+
+    socket.on("question_ended", ({ correctText, leaderboard, isLastQuestion }) => {
+      clearInterval(timerInt);
+      document.getElementById("correct-answer-text").textContent = `เฉลย: ${correctText}`;
+      document.getElementById("leaderboard-box").innerHTML =
+        `<h3 style="margin-bottom:12px;">Top 5 คะแนนสูงสุด</h3>` +
+        leaderboard.map((p, i) => `<div class="row"><span>#${i + 1} ${p.name}</span><span>${p.score.toLocaleString()}</span></div>`).join("");
+      document.getElementById("next-btn").textContent = isLastQuestion ? "ดูสรุปผลผู้ชนะ" : "ข้อถัดไป";
+      show("reveal-screen");
+    });
+
+    socket.on("game_over", ({ leaderboard }) => {
+      document.getElementById("podium-box").innerHTML = leaderboard
+        .map((p, i) => `<div class="row"><span>#${i + 1} ${p.name}</span><span>${p.score.toLocaleString()}</span></div>`)
+        .join("");
+      show("podium-screen");
+    });
+  </script>
+</body>
+</html>
