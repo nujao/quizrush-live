@@ -3,219 +3,311 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>QuizRush Live — Host Screen</title>
-  <script src="/socket.io/socket.io.js"></script>
+  <title>Host — ควบคุมห้องเกม QuizRush</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans Thai", sans-serif; }
-    body {
-      min-height: 100vh;
-      background: linear-gradient(135deg, #46178f, #25076b);
-      color: #fff;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 24px;
+    body { min-height: 100vh; background: #1e0b3d; color: #fff; padding: 24px; }
+    .container { max-width: 1040px; margin: 0 auto; }
+    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; gap: 12px; flex-wrap: wrap; }
+    .header-actions { display: flex; gap: 10px; align-items: center; }
+    a.link-btn, button {
+      border: none; border-radius: 10px; padding: 11px 18px; font-weight: 700; cursor: pointer; font-size: 1rem; text-decoration: none;
     }
-    .app { width: 100%; max-width: 980px; text-align: center; }
+    a.link-btn { background: #fff; color: #46178f; }
+    .btn-primary { background: #26890c; color: #fff; }
+    .btn-accent { background: #d89e00; color: #1b1400; }
+    .btn-sound { background: #5b28b8; color: #fff; }
+    .card { background: #fff; color: #222; border-radius: 18px; padding: 26px; box-shadow: 0 12px 30px rgba(0,0,0,0.3); }
     .screen { display: none; }
     .screen.active { display: block; }
-    .setup-card {
-      background: #fff;
-      color: #222;
-      max-width: 480px;
-      margin: 0 auto;
-      padding: 28px;
-      border-radius: 16px;
+    select { padding: 12px 14px; border-radius: 10px; border: 1.5px solid #ccc; font-size: 1rem; min-width: 280px; margin-right: 10px; }
+    .lobby-grid { display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 24px; align-items: center; }
+    .pin-box { font-size: 3rem; font-weight: 900; letter-spacing: 6px; color: #46178f; margin: 8px 0; }
+    .qr-box { text-align: center; background: #f7f5fc; padding: 18px; border-radius: 14px; }
+    .qr-box img { width: 220px; height: 220px; object-fit: contain; }
+    .players-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .chip { background: #ede8fa; color: #361070; padding: 7px 14px; border-radius: 999px; font-weight: 700; }
+    .q-header { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 18px; flex-wrap: wrap; }
+    .timer-wrap { display: flex; align-items: center; gap: 12px; }
+    .timer-ring {
+      --p: 100%;
+      width: 68px; height: 68px; border-radius: 50%;
+      background: conic-gradient(#46178f var(--p), #e5e2f0 0);
+      display: grid; place-items: center;
+      transition: background 0.15s linear;
     }
-    select { width: 100%; padding: 12px; font-size: 1rem; border-radius: 8px; border: 2px solid #ddd; margin: 14px 0; }
-    .join-panel {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 28px;
-      flex-wrap: wrap;
-      margin: 18px 0;
+    .timer-num {
+      width: 54px; height: 54px; border-radius: 50%; background: #fff;
+      display: grid; place-items: center; font-weight: 900; font-size: 1.4rem; color: #222;
     }
-    .qr-box {
-      background: #fff;
-      padding: 12px;
-      border-radius: 16px;
-      box-shadow: 0 10px 24px rgba(0,0,0,0.25);
+    .q-text { font-size: 1.8rem; font-weight: 800; margin-bottom: 18px; }
+    .opts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 20px; }
+    .opt-card { border-radius: 14px; padding: 20px; color: #fff; font-size: 1.25rem; font-weight: 700; }
+    .opt-0 { background: #e21b3c; }
+    .opt-1 { background: #1368ce; }
+    .opt-2 { background: #d89e00; }
+    .opt-3 { background: #26890c; }
+    .leaderboard { list-style: none; margin-top: 14px; }
+    .leaderboard li {
+      display: flex; justify-content: space-between; padding: 12px 16px;
+      border-radius: 10px; background: #f5f3fa; margin-bottom: 8px; font-weight: 700;
     }
-    .qr-box img { display: block; width: 220px; height: 220px; }
-    .pin-box {
-      background: #fff;
-      color: #25076b;
-      padding: 16px 36px;
-      border-radius: 16px;
-      font-size: 3.4rem;
-      font-weight: 900;
-      letter-spacing: 6px;
-      box-shadow: 0 10px 24px rgba(0,0,0,0.25);
+    @media (max-width: 760px) {
+      .lobby-grid, .opts-grid { grid-template-columns: 1fr; }
     }
-    .url-hint { margin-top: 10px; font-size: 0.95rem; opacity: 0.9; word-break: break-all; }
-    .player-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 18px 0; min-height: 44px; }
-    .chip { background: rgba(255,255,255,0.2); padding: 10px 20px; border-radius: 999px; font-weight: 700; font-size: 1.1rem; }
-    .btn {
-      padding: 14px 32px;
-      font-size: 1.15rem;
-      font-weight: 800;
-      border: none;
-      border-radius: 10px;
-      background: #fff;
-      color: #25076b;
-      cursor: pointer;
-      box-shadow: 0 5px 0 #d0d0d0;
-    }
-    .btn-dark { background: #46178f; color: #fff; box-shadow: 0 4px 0 #25076b; }
-    .question-box { background: #fff; color: #333; padding: 28px; border-radius: 16px; font-size: 1.85rem; font-weight: 800; margin-bottom: 20px; }
-    .top-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; font-size: 1.2rem; font-weight: 700; }
-    .timer { width: 72px; height: 72px; border-radius: 50%; background: #e21b3c; border: 4px solid #fff; display: flex; align-items: center; justify-content: center; font-size: 1.9rem; font-weight: 900; }
-    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-    .opt { padding: 22px; border-radius: 12px; font-size: 1.35rem; font-weight: 800; text-align: left; display: flex; align-items: center; gap: 12px; }
-    .c0 { background: #e21b3c; } .c1 { background: #1368ce; } .c2 { background: #d89e00; } .c3 { background: #26890c; }
-    .board { background: #fff; color: #333; border-radius: 16px; padding: 20px; max-width: 560px; margin: 20px auto; }
-    .row { display: flex; justify-content: space-between; padding: 12px 16px; border-radius: 10px; background: #f4f4f8; margin-bottom: 8px; font-size: 1.15rem; font-weight: 800; }
   </style>
 </head>
 <body>
-  <div class="app">
-    <section id="setup-screen" class="screen active">
-      <div class="setup-card">
-        <h2>เลือกชุดคำถามที่จะเล่น</h2>
-        <select id="quiz-select"></select>
-        <button class="btn btn-dark" style="width:100%;" id="open-room-btn">เปิดห้องและสร้าง QR Code</button>
-        <p style="margin-top:14px; font-size:0.9rem;">
-          <a href="/admin" style="color:#46178f; font-weight:700;">+ ไปหน้าจัดการ/เพิ่มคำถามล่วงหน้า</a>
-        </p>
+  <div class="container">
+    <header>
+      <h1>QuizRush! Host Console</h1>
+      <div class="header-actions">
+        <button id="host-sound-btn" class="btn-sound" type="button">🔊 เปิดเพลงห้อง</button>
+        <a class="link-btn" href="/admin">จัดการคำถาม (/admin)</a>
       </div>
-    </section>
+    </header>
 
-    <section id="lobby-screen" class="screen">
-      <h2 id="quiz-title-display" style="opacity:0.95; margin-bottom:6px;"></h2>
-      <div class="join-panel">
-        <div class="qr-box">
-          <img id="qr-image" alt="QR Code สำหรับเข้าห้อง" />
-        </div>
+    <!-- เลือกชุดคำถาม -->
+    <div id="screen-setup" class="card screen active">
+      <h2 style="margin-bottom:14px;">เลือกชุดคำถามเพื่อเปิดห้อง</h2>
+      <select id="quiz-select"></select>
+      <button id="create-room-btn" class="btn-primary">เปิดห้องและสร้าง QR Code</button>
+    </div>
+
+    <!-- ห้องรอผู้เล่น -->
+    <div id="screen-lobby" class="card screen">
+      <div class="lobby-grid">
         <div>
-          <div style="margin-bottom:8px; font-weight:700;">สแกน QR หรือกรอกรหัส PIN</div>
-          <div class="pin-box" id="room-pin">------</div>
-          <div class="url-hint" id="join-url-text"></div>
+          <div>รหัสเข้าห้อง (PIN)</div>
+          <div id="host-pin" class="pin-box">------</div>
+          <div id="host-join-url" style="color:#555;word-break:break-all;margin-bottom:14px;"></div>
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+            <button id="start-game-btn" class="btn-primary">เริ่มเกมเลย</button>
+            <strong id="player-count-label">ผู้เล่น 0 คน</strong>
+          </div>
+          <div id="players-list" class="players-list"></div>
+        </div>
+        <div class="qr-box">
+          <img id="qr-img" alt="QR Code สำหรับเข้าห้อง" />
+          <div style="margin-top:8px;color:#444;font-weight:700;">สแกนเพื่อเข้าห้อง (4G/5G)</div>
         </div>
       </div>
-      <div id="player-count" style="font-size:1.15rem; font-weight:700;">ผู้เล่นในห้อง: 0 คน</div>
-      <div class="player-chips" id="player-list"></div>
-      <button class="btn" id="start-game-btn">เริ่มเกมเลย</button>
-    </section>
+    </div>
 
-    <section id="question-screen" class="screen">
-      <div class="top-bar">
-        <div id="q-progress">ข้อ 1</div>
-        <div class="timer" id="q-timer">15</div>
-        <div id="q-answers">ตอบแล้ว 0 / 0</div>
+    <!-- หน้าจอคำถาม -->
+    <div id="screen-game" class="card screen">
+      <div class="q-header">
+        <div class="timer-wrap">
+          <div id="host-timer-ring" class="timer-ring">
+            <div id="host-timer-num" class="timer-num">15</div>
+          </div>
+          <div>
+            <div id="host-q-progress" style="font-weight:800;color:#46178f;font-size:1.1rem;">ข้อ 1</div>
+            <div id="answer-stats" style="color:#555;">ตอบแล้ว 0 คน</div>
+          </div>
+        </div>
+        <button id="next-q-btn" class="btn-accent">เฉลย / ข้อถัดไป</button>
       </div>
-      <div class="question-box" id="q-text"></div>
-      <div class="grid" id="q-options"></div>
-    </section>
+      <div id="host-q-text" class="q-text"></div>
+      <div id="host-opts" class="opts-grid"></div>
+    </div>
 
-    <section id="reveal-screen" class="screen">
-      <h2 style="font-size: 2rem; margin-bottom: 8px;">หมดเวลา!</h2>
-      <p id="correct-answer-text" style="font-size: 1.25rem; margin-bottom: 16px;"></p>
-      <div class="board" id="leaderboard-box"></div>
-      <button class="btn" id="next-btn">ข้อถัดไป</button>
-    </section>
-
-    <section id="podium-screen" class="screen">
-      <h1 style="font-size: 2.8rem; margin-bottom: 20px;">สรุปผลผู้ชนะ</h1>
-      <div class="board" id="podium-box"></div>
-    </section>
+    <!-- หน้าสรุปผล -->
+    <div id="screen-summary" class="card screen">
+      <h2>สรุปผลคะแนนผู้เล่น 🏆</h2>
+      <ul id="summary-list" class="leaderboard"></ul>
+      <div style="margin-top:18px;">
+        <button class="btn-primary" onclick="location.reload()">เปิดห้องใหม่</button>
+      </div>
+    </div>
   </div>
 
+  <script src="/socket.io/socket.io.js"></script>
   <script>
     const socket = io();
-    const SHAPES = ["▲", "◆", "●", "■"];
     let currentPin = "";
-    let timerInt = null;
+    let hostTimer = null;
 
-    const show = id => {
+    // ===== ตัวนับเวลาถอยหลังบนจอ Host =====
+    function startHostCountdown(seconds) {
+      clearInterval(hostTimer);
+      const total = Math.max(1, Number(seconds) || 15);
+      let left = total;
+      const ring = document.getElementById("host-timer-ring");
+      const num = document.getElementById("host-timer-num");
+
+      const draw = () => {
+        const pct = Math.max(0, (left / total) * 100);
+        const color = left <= 5 ? "#e21b3c" : "#46178f";
+        num.textContent = Math.ceil(left);
+        ring.style.background = `conic-gradient(${color} ${pct}%, #e5e2f0 0)`;
+      };
+
+      draw();
+      hostTimer = setInterval(() => {
+        left -= 0.1;
+        if (left <= 0) {
+          left = 0;
+          clearInterval(hostTimer);
+        }
+        draw();
+      }, 100);
+    }
+
+    // ===== เพลงประกอบสไตล์ Kahoot สำหรับจอ Host =====
+    const HostAudio = (() => {
+      let ctx = null;
+      let muted = true;
+      let timer = null;
+      let step = 0;
+      const melody = [392.0, 0, 392.0, 440.0, 523.25, 0, 493.88, 392.0, 587.33, 0, 523.25, 392.0];
+
+      function ensureCtx() {
+        if (!ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          ctx = new AudioCtx();
+        }
+        if (ctx.state === "suspended") ctx.resume();
+      }
+
+      function playNote(freq, dur = 0.16, type = "triangle", vol = 0.07) {
+        if (muted || !freq) return;
+        ensureCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, ctx.currentTime);
+        gain.gain.setValueAtTime(vol, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + dur);
+      }
+
+      function startBgm() {
+        stopBgm();
+        step = 0;
+        timer = setInterval(() => {
+          if (muted) return;
+          playNote(melody[step % melody.length], 0.18, "triangle", 0.065);
+          step++;
+        }, 310);
+      }
+
+      function stopBgm() {
+        clearInterval(timer);
+        timer = null;
+      }
+
+      function toggle() {
+        muted = !muted;
+        if (!muted) {
+          ensureCtx();
+          startBgm();
+        } else {
+          stopBgm();
+        }
+        document.getElementById("host-sound-btn").textContent = muted ? "🔊 เปิดเพลงห้อง" : "🔇 ปิดเพลงห้อง";
+      }
+
+      function sfxReveal() {
+        [523.25, 659.25, 783.99].forEach((f, i) => setTimeout(() => playNote(f, 0.16, "sine", 0.1), i * 90));
+      }
+
+      return { toggle, startBgm, stopBgm, sfxReveal };
+    })();
+
+    document.getElementById("host-sound-btn").addEventListener("click", HostAudio.toggle);
+
+    function showScreen(id) {
       document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
       document.getElementById(id).classList.add("active");
-    };
+    }
 
-    async function loadQuizOptions() {
+    async function loadQuizzes() {
       const res = await fetch("/api/quizzes");
       const list = await res.json();
-      document.getElementById("quiz-select").innerHTML = list
-        .map(q => `<option value="${q.id}">${q.title} (${q.questions.length} ข้อ)</option>`)
-        .join("");
+      const select = document.getElementById("quiz-select");
+      select.innerHTML = list.map(q => `<option value="${q.id}">${q.title} (${q.questions.length} ข้อ)</option>`).join("");
     }
-    loadQuizOptions();
 
-    document.getElementById("open-room-btn").addEventListener("click", () => {
+    document.getElementById("create-room-btn").addEventListener("click", () => {
       const quizId = document.getElementById("quiz-select").value;
-      socket.emit("host_create_room", { quizId });
+      socket.emit("create_room", { quizId });
     });
 
-    socket.on("room_created", async ({ pin, quizTitle }) => {
-      currentPin = pin;
-      document.getElementById("room-pin").textContent = pin;
-      document.getElementById("quiz-title-display").textContent = quizTitle;
-
-      const res = await fetch(`/api/qr?pin=${encodeURIComponent(pin)}`);
-      const { joinUrl, qrDataUrl } = await res.json();
-      document.getElementById("qr-image").src = qrDataUrl;
-      document.getElementById("join-url-text").textContent = joinUrl;
-
-      show("lobby-screen");
+    socket.on("room_created", (data) => {
+      currentPin = data.pin;
+      const joinUrl = `${window.location.origin}/?pin=${data.pin}`;
+      document.getElementById("host-pin").textContent = data.pin;
+      document.getElementById("host-join-url").textContent = joinUrl;
+      if (data.qrDataUrl) {
+        document.getElementById("qr-img").src = data.qrDataUrl;
+      } else {
+        document.getElementById("qr-img").src = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(joinUrl)}`;
+      }
+      showScreen("screen-lobby");
     });
 
-    socket.on("lobby_update", ({ players }) => {
-      document.getElementById("player-count").textContent = `ผู้เล่นในห้อง: ${players.length} คน`;
-      document.getElementById("player-list").innerHTML = players.map(name => `<div class="chip">${name}</div>`).join("");
-    });
-
-    document.getElementById("start-game-btn").addEventListener("click", () => socket.emit("host_next_question", { pin: currentPin }));
-    document.getElementById("next-btn").addEventListener("click", () => socket.emit("host_next_question", { pin: currentPin }));
-
-    socket.on("show_question", ({ index, total, q, options, timeLimit, totalPlayers }) => {
-      document.getElementById("q-progress").textContent = `ข้อ ${index + 1} / ${total}`;
-      document.getElementById("q-text").textContent = q;
-      document.getElementById("q-answers").textContent = `ตอบแล้ว 0 / ${totalPlayers}`;
-      document.getElementById("q-options").innerHTML = options
-        .map((opt, idx) => `<div class="opt c${idx}"><span>${SHAPES[idx]}</span><span>${opt}</span></div>`)
+    socket.on("player_list_update", (players = []) => {
+      document.getElementById("player-count-label").textContent = `ผู้เล่น ${players.length} คน`;
+      document.getElementById("players-list").innerHTML = players
+        .map(p => `<span class="chip">${p.nickname}</span>`)
         .join("");
-
-      let remaining = timeLimit;
-      document.getElementById("q-timer").textContent = remaining;
-      clearInterval(timerInt);
-      timerInt = setInterval(() => {
-        remaining--;
-        document.getElementById("q-timer").textContent = Math.max(0, remaining);
-        if (remaining <= 0) clearInterval(timerInt);
-      }, 1000);
-      show("question-screen");
     });
 
-    socket.on("answer_count_update", ({ answeredCount, totalPlayers }) => {
-      document.getElementById("q-answers").textContent = `ตอบแล้ว ${answeredCount} / ${totalPlayers}`;
+    document.getElementById("start-game-btn").addEventListener("click", () => {
+      socket.emit("start_game", { pin: currentPin });
     });
 
-    socket.on("question_ended", ({ correctText, leaderboard, isLastQuestion }) => {
-      clearInterval(timerInt);
-      document.getElementById("correct-answer-text").textContent = `เฉลย: ${correctText}`;
-      document.getElementById("leaderboard-box").innerHTML =
-        `<h3 style="margin-bottom:12px;">Top 5 คะแนนสูงสุด</h3>` +
-        leaderboard.map((p, i) => `<div class="row"><span>#${i + 1} ${p.name}</span><span>${p.score.toLocaleString()}</span></div>`).join("");
-      document.getElementById("next-btn").textContent = isLastQuestion ? "ดูสรุปผลผู้ชนะ" : "ข้อถัดไป";
-      show("reveal-screen");
-    });
-
-    socket.on("game_over", ({ leaderboard }) => {
-      document.getElementById("podium-box").innerHTML = leaderboard
-        .map((p, i) => `<div class="row"><span>#${i + 1} ${p.name}</span><span>${p.score.toLocaleString()}</span></div>`)
+    socket.on("new_question", (data) => {
+      const idx = (data.index ?? 0) + 1;
+      const total = data.total ?? "";
+      document.getElementById("host-q-progress").textContent = total ? `ข้อ ${idx} / ${total}` : `ข้อ ${idx}`;
+      document.getElementById("host-q-text").textContent = data.q || "";
+      document.getElementById("answer-stats").textContent = "ตอบแล้ว 0 คน";
+      document.getElementById("host-opts").innerHTML = (data.options || [])
+        .map((opt, i) => `<div class="opt-card opt-${i}">${opt}</div>`)
         .join("");
-      show("podium-screen");
+      showScreen("screen-game");
+      startHostCountdown(data.timeLimit || 15);
+      HostAudio.startBgm();
     });
+
+    socket.on("answer_count_update", (data) => {
+      const count = typeof data === "number" ? data : (data?.count ?? 0);
+      const total = data?.total ? ` / ${data.total}` : "";
+      document.getElementById("answer-stats").textContent = `ตอบแล้ว ${count}${total} คน`;
+    });
+
+    document.getElementById("next-q-btn").addEventListener("click", () => {
+      socket.emit("next_question", { pin: currentPin });
+    });
+
+    socket.on("question_result", (data) => {
+      clearInterval(hostTimer);
+      HostAudio.stopBgm();
+      HostAudio.sfxReveal();
+      if (typeof data?.correctAnswer === "number") {
+        document.querySelectorAll("#host-opts .opt-card").forEach((el, i) => {
+          el.style.opacity = i === data.correctAnswer ? "1" : "0.35";
+        });
+      }
+    });
+
+    socket.on("game_over", (data) => {
+      clearInterval(hostTimer);
+      HostAudio.stopBgm();
+      HostAudio.sfxReveal();
+      const board = data?.leaderboard || [];
+      document.getElementById("summary-list").innerHTML = board
+        .map((p, i) => `<li><span>#${i + 1} ${p.nickname}</span><span>${p.score} แต้ม</span></li>`)
+        .join("");
+      showScreen("screen-summary");
+    });
+
+    loadQuizzes();
   </script>
 </body>
 </html>
