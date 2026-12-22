@@ -3,184 +3,375 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>QuizRush Live — Player</title>
-  <script src="/socket.io/socket.io.js"></script>
+  <title>QuizRush! — เข้าร่วมห้องเกม</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans Thai", sans-serif; }
     body {
       min-height: 100vh;
-      background: #46178f;
+      background: linear-gradient(135deg, #46178f 0%, #2d0d63 100%);
       color: #fff;
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 16px;
-      text-align: center;
+      padding: 20px;
     }
-    .screen { display: none; width: 100%; max-width: 480px; }
-    .screen.active { display: block; }
-    .card {
+    .box {
+      width: 100%;
+      max-width: 480px;
       background: #fff;
-      color: #333;
+      color: #222;
+      border-radius: 18px;
       padding: 24px;
-      border-radius: 16px;
-      box-shadow: 0 10px 24px rgba(0,0,0,0.25);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.28);
     }
+    h1 { text-align: center; color: #46178f; font-size: 2rem; margin-bottom: 16px; }
+    .screen { display: none; }
+    .screen.active { display: block; }
     input {
       width: 100%;
-      padding: 14px;
-      font-size: 1.15rem;
-      font-weight: 700;
-      text-align: center;
-      border: 2px solid #ddd;
+      padding: 13px 14px;
+      border: 1.5px solid #d5d0e6;
       border-radius: 10px;
+      font-size: 1rem;
       margin-bottom: 12px;
     }
-    .btn {
+    .btn-join {
       width: 100%;
       padding: 14px;
-      font-size: 1.15rem;
-      font-weight: 800;
-      background: #333;
-      color: #fff;
       border: none;
       border-radius: 10px;
-      cursor: pointer;
-    }
-    .err { color: #e21b3c; font-weight: 700; margin-top: 10px; min-height: 22px; }
-    .pad-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 14px;
-      height: 70vh;
-      max-height: 520px;
-    }
-    .pad {
-      border: none;
-      border-radius: 14px;
+      background: #2f2f2f;
       color: #fff;
-      font-size: 3.5rem;
-      font-weight: 900;
+      font-size: 1.05rem;
+      font-weight: 700;
       cursor: pointer;
     }
-    .pad:active { transform: scale(0.97); }
-    .c0 { background: #e21b3c; }
-    .c1 { background: #1368ce; }
-    .c2 { background: #d89e00; }
-    .c3 { background: #26890c; }
-    .status-box {
-      padding: 36px 20px;
-      border-radius: 18px;
-      font-size: 1.6rem;
-      font-weight: 900;
+    .hud {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #ece9f5;
     }
-    .correct { background: #26890c; }
-    .wrong { background: #e21b3c; }
+    .timer-wrap { display: flex; align-items: center; gap: 10px; }
+    .timer-ring {
+      --p: 100%;
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      background: conic-gradient(#46178f var(--p), #e5e2f0 0);
+      display: grid;
+      place-items: center;
+      transition: background 0.15s linear;
+    }
+    .timer-num {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      background: #fff;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      color: #222;
+      font-size: 1.05rem;
+    }
+    .sound-btn {
+      padding: 8px 12px;
+      border: none;
+      border-radius: 8px;
+      background: #46178f;
+      color: #fff;
+      font-weight: 700;
+      cursor: pointer;
+      font-size: 0.9rem;
+    }
+    .q-title { font-size: 1.15rem; font-weight: 700; margin-bottom: 14px; line-height: 1.45; }
+    .opts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .opt-btn {
+      border: none;
+      border-radius: 12px;
+      padding: 18px 12px;
+      color: #fff;
+      font-weight: 800;
+      font-size: 1rem;
+      cursor: pointer;
+      min-height: 84px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+    }
+    .opt-0 { background: #e21b3c; }
+    .opt-1 { background: #1368ce; }
+    .opt-2 { background: #d89e00; }
+    .opt-3 { background: #26890c; }
+    .opt-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .status-card { text-align: center; padding: 24px 10px; }
+    .status-card h2 { font-size: 1.6rem; margin-bottom: 8px; }
+    .meta { color: #555; font-size: 0.95rem; margin-top: 6px; }
+    .error-msg { color: #e21b3c; font-weight: 700; margin-top: 8px; min-height: 22px; text-align: center; }
   </style>
 </head>
 <body>
-  <section id="join-screen" class="screen active">
-    <h1 style="font-size: 2.6rem; margin-bottom: 18px;">QuizRush!</h1>
-    <div class="card">
-      <input id="pin-input" type="text" placeholder="รหัสห้อง (PIN 6 หลัก)" maxlength="6" inputmode="numeric" />
-      <input id="name-input" type="text" placeholder="ชื่อเล่นของคุณ" maxlength="18" />
-      <button class="btn" id="join-btn">เข้าสู่ห้องเกม</button>
-      <div class="err" id="err-msg"></div>
+  <div class="box">
+    <!-- หน้าเข้าห้อง -->
+    <div id="screen-join" class="screen active">
+      <h1>QuizRush!</h1>
+      <input id="pin-input" type="text" inputmode="numeric" maxlength="6" placeholder="รหัสห้อง (PIN 6 หลัก)" />
+      <input id="name-input" type="text" maxlength="24" placeholder="ชื่อเล่นของคุณ" />
+      <button id="join-btn" class="btn-join">เข้าสู่ห้องเกม</button>
+      <div id="join-error" class="error-msg"></div>
     </div>
-  </section>
 
-  <section id="wait-screen" class="screen">
-    <h2 id="welcome-text" style="font-size: 2rem; margin-bottom: 10px;">เข้าร่วมแล้ว!</h2>
-    <p style="font-size: 1.2rem; opacity: 0.9;">ดูชื่อของคุณบนหน้าจอหลัก แล้วรอผู้ดำเนินรายการเริ่มเกม</p>
-  </section>
-
-  <section id="pad-screen" class="screen">
-    <div class="pad-grid">
-      <button class="pad c0" data-choice="0">▲</button>
-      <button class="pad c1" data-choice="1">◆</button>
-      <button class="pad c2" data-choice="2">●</button>
-      <button class="pad c3" data-choice="3">■</button>
+    <!-- หน้าห้องรอ -->
+    <div id="screen-lobby" class="screen">
+      <div class="hud">
+        <strong id="lobby-name">ผู้เล่น</strong>
+        <button class="sound-btn sound-toggle" type="button">🔊 เปิดเสียง</button>
+      </div>
+      <div class="status-card">
+        <h2>เข้าห้องสำเร็จแล้ว!</h2>
+        <p class="meta">รอ Host กดเริ่มเกมบนหน้าจอหลัก...</p>
+      </div>
     </div>
-  </section>
 
-  <section id="locked-screen" class="screen">
-    <h2>ส่งคำตอบแล้ว!</h2>
-    <p style="margin-top: 10px; opacity: 0.9;">รอคนอื่นตอบให้ครบหรือหมดเวลา...</p>
-  </section>
-
-  <section id="feedback-screen" class="screen">
-    <div class="status-box" id="fb-box">
-      <div id="fb-title"></div>
-      <div id="fb-points" style="font-size: 1.3rem; margin-top: 10px;"></div>
-      <div id="fb-rank" style="font-size: 1.1rem; margin-top: 8px; opacity: 0.95;"></div>
+    <!-- หน้าตอบคำถาม -->
+    <div id="screen-question" class="screen">
+      <div class="hud">
+        <div class="timer-wrap">
+          <div id="player-timer-ring" class="timer-ring">
+            <div id="player-timer-num" class="timer-num">15</div>
+          </div>
+          <div>
+            <div style="font-size:0.85rem;color:#666;">เวลาที่เหลือ</div>
+            <div id="player-q-progress" style="font-size:0.9rem;font-weight:700;color:#46178f;">ข้อ 1</div>
+          </div>
+        </div>
+        <button class="sound-btn sound-toggle" type="button">🔊 เปิดเสียง</button>
+      </div>
+      <div id="player-q-text" class="q-title">กำลังรอคำถาม...</div>
+      <div id="player-opts" class="opts"></div>
+      <div id="player-answered-note" class="meta" style="text-align:center;margin-top:12px;"></div>
     </div>
-  </section>
 
-  <section id="end-screen" class="screen">
-    <h1 style="font-size: 2.2rem;">จบเกมแล้ว!</h1>
-    <p style="margin-top: 10px; font-size: 1.2rem;">ดูอันดับสุดท้ายของคุณบนหน้าจอหลักได้เลย</p>
-  </section>
+    <!-- หน้าเฉลย / สรุปผล -->
+    <div id="screen-result" class="screen">
+      <div class="hud">
+        <strong>ผลการตอบ</strong>
+        <button class="sound-btn sound-toggle" type="button">🔊 เปิดเสียง</button>
+      </div>
+      <div class="status-card">
+        <h2 id="result-heading">-</h2>
+        <p id="result-score" class="meta"></p>
+        <p id="result-rank" class="meta"></p>
+      </div>
+    </div>
+  </div>
 
+  <script src="/socket.io/socket.io.js"></script>
   <script>
-    const urlPin = new URLSearchParams(window.location.search).get("pin");
-    if (urlPin) {
-      document.getElementById("pin-input").value = urlPin;
-      document.getElementById("name-input").focus();
+    const socket = io();
+    const shapes = ["▲", "◆", "●", "■"];
+
+    // เติม PIN อัตโนมัติจาก QR Code (?pin=XXXXXX)
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("pin")) {
+      document.getElementById("pin-input").value = params.get("pin").trim();
     }
 
-    const socket = io();
-    const show = id => {
+    function showScreen(id) {
       document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
       document.getElementById(id).classList.add("active");
-    };
+    }
 
-    document.getElementById("join-btn").addEventListener("click", () => {
-      const pin = document.getElementById("pin-input").value;
-      const name = document.getElementById("name-input").value;
-      socket.emit("player_join", { pin, name });
-    });
+    // ===== ตัวนับเวลาถอยหลัง =====
+    let playerTimer = null;
+    function startCountdown(seconds) {
+      clearInterval(playerTimer);
+      const total = Math.max(1, Number(seconds) || 15);
+      let left = total;
+      const ring = document.getElementById("player-timer-ring");
+      const num = document.getElementById("player-timer-num");
 
-    socket.on("join_error", msg => {
-      document.getElementById("err-msg").textContent = msg;
-    });
+      const draw = () => {
+        const pct = Math.max(0, (left / total) * 100);
+        const color = left <= 5 ? "#e21b3c" : "#46178f";
+        num.textContent = Math.ceil(left);
+        ring.style.background = `conic-gradient(${color} ${pct}%, #e5e2f0 0)`;
+      };
 
-    socket.on("join_success", ({ name }) => {
-      document.getElementById("welcome-text").textContent = `ยินดีต้อนรับ, ${name}!`;
-      show("wait-screen");
-    });
+      draw();
+      playerTimer = setInterval(() => {
+        left -= 0.1;
+        if (left <= 0) {
+          left = 0;
+          clearInterval(playerTimer);
+        }
+        draw();
+      }, 100);
+    }
 
-    socket.on("player_question", () => {
-      show("pad-screen");
-    });
+    // ===== เพลงประกอบสไตล์ Kahoot (Web Audio API) =====
+    const QuizAudio = (() => {
+      let ctx = null;
+      let muted = true;
+      let bgmTimer = null;
+      let step = 0;
+      const notes = [392.0, 0, 392.0, 440.0, 523.25, 0, 493.88, 392.0];
 
-    document.querySelectorAll(".pad").forEach(btn => {
-      btn.addEventListener("click", () => {
-        const choice = Number(btn.dataset.choice);
-        socket.emit("player_answer", { choice });
-      });
-    });
-
-    socket.on("answer_received", () => {
-      show("locked-screen");
-    });
-
-    socket.on("player_feedback", ({ answered, isCorrect, gained, totalScore, rank }) => {
-      const box = document.getElementById("fb-box");
-      box.className = "status-box " + (isCorrect ? "correct" : "wrong");
-
-      if (!answered) {
-        document.getElementById("fb-title").textContent = "หมดเวลา!";
-      } else {
-        document.getElementById("fb-title").textContent = isCorrect ? "ถูกต้อง!" : "ยังไม่ถูก";
+      function ensureCtx() {
+        if (!ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          ctx = new AudioCtx();
+        }
+        if (ctx.state === "suspended") ctx.resume();
       }
 
-      document.getElementById("fb-points").textContent = `+${gained.toLocaleString()} แต้ม (รวม ${totalScore.toLocaleString()})`;
-      document.getElementById("fb-rank").textContent = `อันดับปัจจุบัน: #${rank}`;
-      show("feedback-screen");
+      function tone(freq, dur = 0.14, type = "triangle", vol = 0.07) {
+        if (muted || !freq) return;
+        ensureCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, ctx.currentTime);
+        gain.gain.setValueAtTime(vol, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + dur);
+      }
+
+      function startBgm() {
+        stopBgm();
+        step = 0;
+        bgmTimer = setInterval(() => {
+          if (muted) return;
+          tone(notes[step % notes.length], 0.16, "triangle", 0.065);
+          step++;
+        }, 320);
+      }
+
+      function stopBgm() {
+        clearInterval(bgmTimer);
+        bgmTimer = null;
+      }
+
+      function toggle() {
+        muted = !muted;
+        if (!muted) {
+          ensureCtx();
+          startBgm();
+        } else {
+          stopBgm();
+        }
+        document.querySelectorAll(".sound-toggle").forEach(btn => {
+          btn.textContent = muted ? "🔊 เปิดเสียง" : "🔇 ปิดเสียง";
+        });
+      }
+
+      function sfxClick() { tone(587.33, 0.11, "sine", 0.12); }
+      function sfxCorrect() {
+        tone(523.25, 0.11, "triangle", 0.12);
+        setTimeout(() => tone(659.25, 0.16, "triangle", 0.12), 100);
+      }
+      function sfxWrong() { tone(196.0, 0.25, "sawtooth", 0.09); }
+      function sfxFinish() {
+        [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+          setTimeout(() => tone(f, 0.16, "triangle", 0.1), i * 110);
+        });
+      }
+
+      return { toggle, startBgm, stopBgm, sfxClick, sfxCorrect, sfxWrong, sfxFinish };
+    })();
+
+    document.querySelectorAll(".sound-toggle").forEach(btn => {
+      btn.addEventListener("click", QuizAudio.toggle);
     });
 
-    socket.on("game_over", () => {
-      show("end-screen");
+    // ===== การเชื่อมต่อ Socket.io =====
+    let currentPin = "";
+    let myNickname = "";
+    let myScore = 0;
+
+    document.getElementById("join-btn").addEventListener("click", () => {
+      const pin = document.getElementById("pin-input").value.trim();
+      const nickname = document.getElementById("name-input").value.trim();
+      const errEl = document.getElementById("join-error");
+      if (!pin || !nickname) {
+        errEl.textContent = "กรุณากรอก PIN 6 หลักและชื่อเล่น";
+        return;
+      }
+      errEl.textContent = "";
+      currentPin = pin;
+      myNickname = nickname;
+      socket.emit("join_room", { pin, nickname });
+    });
+
+    socket.on("join_error", (msg) => {
+      document.getElementById("join-error").textContent = msg || "เข้าห้องไม่สำเร็จ";
+    });
+
+    socket.on("joined_room", () => {
+      document.getElementById("lobby-name").textContent = myNickname;
+      showScreen("screen-lobby");
+    });
+
+    socket.on("new_question", (data) => {
+      const index = (data.index ?? 0) + 1;
+      const total = data.total ?? "";
+      document.getElementById("player-q-progress").textContent = total ? `ข้อ ${index}/${total}` : `ข้อ ${index}`;
+      document.getElementById("player-q-text").textContent = data.q || "";
+      document.getElementById("player-answered-note").textContent = "";
+
+      const optsEl = document.getElementById("player-opts");
+      optsEl.innerHTML = "";
+      (data.options || []).forEach((text, i) => {
+        const btn = document.createElement("button");
+        btn.className = `opt-btn opt-${i}`;
+        btn.innerHTML = `<span style="font-size:1.3rem;">${shapes[i] || ""}</span><span>${text}</span>`;
+        btn.addEventListener("click", () => {
+          QuizAudio.sfxClick();
+          socket.emit("player_answer", { pin: currentPin, answer: i });
+          optsEl.querySelectorAll("button").forEach(b => (b.disabled = true));
+          document.getElementById("player-answered-note").textContent = "ส่งคำตอบแล้ว รอเฉลย...";
+        });
+        optsEl.appendChild(btn);
+      });
+
+      showScreen("screen-question");
+      startCountdown(data.timeLimit || 15);
+      QuizAudio.startBgm();
+    });
+
+    socket.on("question_result", (data) => {
+      clearInterval(playerTimer);
+      QuizAudio.stopBgm();
+      const isCorrect = Boolean(data?.isCorrect);
+      if (typeof data?.totalScore === "number") myScore = data.totalScore;
+      else if (typeof data?.gained === "number") myScore += data.gained;
+
+      document.getElementById("result-heading").textContent = isCorrect ? "ถูกต้อง! 🎉" : "ยังไม่ถูก 😅";
+      document.getElementById("result-score").textContent = `คะแนนสะสม: ${myScore} แต้ม`;
+      document.getElementById("result-rank").textContent = data?.rank ? `อันดับปัจจุบัน: #${data.rank}` : "";
+      showScreen("screen-result");
+
+      if (isCorrect) QuizAudio.sfxCorrect();
+      else QuizAudio.sfxWrong();
+    });
+
+    socket.on("game_over", (data) => {
+      clearInterval(playerTimer);
+      QuizAudio.stopBgm();
+      const me = (data?.leaderboard || []).find(p => p.nickname === myNickname || p.id === socket.id);
+      document.getElementById("result-heading").textContent = "จบเกมแล้ว! 🏆";
+      document.getElementById("result-score").textContent = `คะแนนรวมของคุณ: ${me ? me.score : myScore} แต้ม`;
+      document.getElementById("result-rank").textContent = "ขอบคุณที่ร่วมสนุก";
+      showScreen("screen-result");
+      QuizAudio.sfxFinish();
     });
   </script>
 </body>
